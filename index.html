@@ -3,91 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Кофейня в час пик — симулятор очереди</title>
+<title>Симулятор очереди в кофейне</title>
 <style>
-  :root { --bg:#faf7f2; --card:#fff; --ink:#2b2622; --muted:#7a6f66; --acc:#8a5a2b; --ok:#2f7d4f; --bad:#b3402a; --line:#e6ded3; }
-  * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
-  header { padding:22px 20px 8px; max-width:1100px; margin:0 auto; }
-  h1 { font-size:22px; margin:0 0 4px; }
-  header p { margin:0; color:var(--muted); }
-  main { max-width:1100px; margin:0 auto; padding:12px 20px 40px; display:grid; grid-template-columns:320px 1fr; gap:18px; }
-  @media (max-width:860px){ main { grid-template-columns:1fr; } }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
-  .card h2 { font-size:15px; margin:0 0 10px; }
-  label { display:block; margin:10px 0 2px; font-size:13px; color:var(--muted); }
-  .row { display:flex; align-items:center; gap:8px; }
-  .row input[type=range] { flex:1; accent-color:var(--acc); }
-  .row output { width:56px; text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
-  button { margin-top:14px; width:100%; padding:9px; border:0; border-radius:8px; background:var(--acc); color:#fff; font-size:14px; cursor:pointer; }
-  button:hover { filter:brightness(1.08); }
-  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; }
-  @media (max-width:600px){ .kpis { grid-template-columns:repeat(2,1fr); } }
-  .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
-  .kpi b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
-  .kpi span { font-size:12px; color:var(--muted); }
-  canvas { width:100%; height:240px; display:block; }
-  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:14px; }
-  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:right; }
-  th:first-child, td:first-child { text-align:left; }
-  th { color:var(--muted); font-weight:500; font-size:12px; }
-  tr.best td { background:#eef7f0; font-weight:600; }
-  .note { font-size:12px; color:var(--muted); margin-top:8px; }
-  .bad { color:var(--bad); } .ok { color:var(--ok); }
-  footer { max-width:1100px; margin:0 auto; padding:0 20px 30px; color:var(--muted); font-size:12px; }
+  body { font-family: Arial, sans-serif; font-size: 15px; max-width: 900px; margin: 20px auto; padding: 0 15px; color: #000; }
+  h1 { font-size: 22px; margin-bottom: 5px; }
+  h2 { font-size: 17px; margin: 25px 0 8px; }
+  .params td { padding: 3px 8px 3px 0; }
+  .params input { width: 80px; }
+  button { margin-top: 8px; padding: 4px 12px; }
+  table.res { border-collapse: collapse; }
+  table.res th, table.res td { border: 1px solid #999; padding: 4px 8px; text-align: center; }
+  table.res th { background: #eee; }
+  tr.best td { background: #d9f2d9; font-weight: bold; }
+  canvas { border: 1px solid #999; max-width: 100%; }
+  .small { font-size: 13px; color: #555; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Кофейня в час пик: сколько нужно бариста?</h1>
-  <p>Проект «1.2 Имитационная модель обслуживания посетителей кафе в часы пик», ММАД, Трошкин Д.А., 241-327.
-     Модель M/M/c по формулам + имитация гостей по одному.</p>
-</header>
-<main>
-  <section class="card">
-    <h2>Параметры</h2>
-    <label>Гостей в час (λ)</label>
-    <div class="row"><input id="lam" type="range" min="10" max="120" step="1" value="60"><output id="lamO"></output></div>
-    <label>Среднее время обслуживания, мин</label>
-    <div class="row"><input id="ts" type="range" min="0.5" max="6" step="0.1" value="2.5"><output id="tsO"></output></div>
-    <label>Число бариста (c)</label>
-    <div class="row"><input id="c" type="range" min="1" max="6" step="1" value="3"><output id="cO"></output></div>
-    <label>Гость уходит, если ждать дольше, мин</label>
-    <div class="row"><input id="tmax" type="range" min="1" max="30" step="1" value="5"><output id="tmaxO"></output></div>
-    <label>Средний чек, руб.</label>
-    <div class="row"><input id="chk" type="range" min="150" max="1500" step="10" value="450"><output id="chkO"></output></div>
-    <label>Час работы бариста, руб.</label>
-    <div class="row"><input id="wage" type="range" min="150" max="1500" step="10" value="450"><output id="wageO"></output></div>
-    <label>Длительность пика, ч</label>
-    <div class="row"><input id="hrs" type="range" min="1" max="8" step="1" value="2"><output id="hrsO"></output></div>
-    <button id="run">Новый прогон (другие случайные числа)</button>
-    <p class="note">Прогон = 200 повторений часа пика, чтобы среднее не скакало. Приходы — пуассоновский поток,
-      время обслуживания — показательное, очередь общая, порядок «кто первый пришёл».</p>
-  </section>
+<h1>Симулятор очереди в кофейне в час пик</h1>
+<p>Проект по ММАД, тема 1.2 «Имитационная модель обслуживания посетителей кафе в часы пик».<br>
+Трошкин Д.А., группа 241-327.</p>
+<p>Страница считает, сколько нужно бариста: по формулам модели M/M/c и имитацией (гости приходят по одному,
+кто ждёт дольше заданного — уходит).</p>
 
-  <section>
-    <div class="kpis">
-      <div class="kpi"><b id="kRho">—</b><span>загрузка ρ = λ/(cμ)</span></div>
-      <div class="kpi"><b id="kWq">—</b><span>среднее ожидание, мин</span></div>
-      <div class="kpi"><b id="kLost">—</b><span>ушли, не дождавшись</span></div>
-      <div class="kpi"><b id="kCost">—</b><span>потери + оплата, руб./ч</span></div>
-    </div>
-    <div class="card">
-      <h2>Очередь в первом прогоне (человек в очереди по минутам)</h2>
-      <canvas id="cv" width="900" height="240"></canvas>
-    </div>
-    <div class="card" style="margin-top:14px">
-      <h2>Сравнение числа бариста</h2>
-      <table id="tbl">
-        <thead><tr><th>c</th><th>ρ</th><th>Wq по формуле, мин</th><th>Wq имитация, мин</th><th>ушли</th><th>потери, руб./ч</th><th>оплата, руб./ч</th><th>итого, руб./ч</th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <p class="note">«По формуле» — модель M/M/c без ухода гостей (Эрланг C). «Имитация» — гости уходят, если ждать больше заданного.
-        Зелёным — вариант с наименьшими общими затратами.</p>
-    </div>
-  </section>
-</main>
-<footer>Код: один файл index.html, без сервера. Данные о росте рынка (прогноз до 2030 г.) — в отчёте, лист «Сравнение» в Excel.</footer>
+<h2>Исходные данные</h2>
+<table class="params">
+  <tr><td>Гостей в час (λ):</td><td><input id="lam" type="number" min="1" max="200" step="1" value="60"></td></tr>
+  <tr><td>Среднее время обслуживания, мин:</td><td><input id="ts" type="number" min="0.1" max="20" step="0.1" value="2.5"></td></tr>
+  <tr><td>Число бариста (c):</td><td><input id="c" type="number" min="1" max="6" step="1" value="3"></td></tr>
+  <tr><td>Гость уходит, если ждать дольше, мин:</td><td><input id="tmax" type="number" min="0" max="60" step="1" value="5"></td></tr>
+  <tr><td>Средний чек, руб.:</td><td><input id="chk" type="number" min="0" step="10" value="450"></td></tr>
+  <tr><td>Час работы бариста, руб.:</td><td><input id="wage" type="number" min="0" step="10" value="450"></td></tr>
+  <tr><td>Длительность пика, ч:</td><td><input id="hrs" type="number" min="1" max="8" step="1" value="2"></td></tr>
+</table>
+<button id="calc">Посчитать</button> <button id="run">Другие случайные числа</button>
+<p class="small">Для 2025 г. λ = 60, для 2030 г. по прогнозу λ = 82,7 (см. отчёт). Имитация повторяется 200 раз и берётся среднее.</p>
+
+<h2>Результат при выбранном числе бариста</h2>
+<ul>
+  <li>Загрузка ρ = λ/(cμ): <b id="kRho">—</b></li>
+  <li>Среднее ожидание (имитация): <b id="kWq">—</b> мин</li>
+  <li>Ушли, не дождавшись: <b id="kLost">—</b></li>
+  <li>Затраты (потерянная выручка + оплата бариста): <b id="kCost">—</b> руб./ч</li>
+</ul>
+
+<h2>Сравнение по числу бариста</h2>
+<table class="res" id="tbl">
+  <thead><tr><th>c</th><th>ρ</th><th>Wq по формуле, мин</th><th>Wq имитация, мин</th><th>ушли</th><th>потери, руб./ч</th><th>оплата, руб./ч</th><th>итого, руб./ч</th></tr></thead>
+  <tbody></tbody>
+</table>
+<p class="small">Wq по формуле — модель M/M/c (Эрланг C), там гости не уходят. Зелёным выделено c с наименьшими затратами.</p>
+
+<h2>Длина очереди в одном прогоне</h2>
+<canvas id="cv" width="860" height="240"></canvas>
+<p class="small">По оси X — минуты от начала пика, по оси Y — сколько человек стоит в очереди.</p>
+
+<hr>
+<p class="small">Расчёты по трендам и прогнозу до 2030 г. — в отчёте и Excel-файле проекта. Страница сделана на HTML + JavaScript, без сервера.</p>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -141,21 +113,20 @@ function drawQueue(starts, hours) {
   const T = hours * 60, q = [];
   for (let minute = 0; minute <= T; minute++) q.push(starts.filter(([a, s]) => a <= minute && s > minute).length);
   const maxQ = Math.max(4, ...q);
-  g.strokeStyle = '#e6ded3'; g.fillStyle = '#7a6f66'; g.font = '12px system-ui';
+  g.strokeStyle = '#ddd'; g.fillStyle = '#000'; g.font = '12px Arial';
   for (let k = 0; k <= maxQ; k += Math.ceil(maxQ / 4)) { const y = H - m - k / maxQ * (H - 2 * m); g.beginPath(); g.moveTo(m, y); g.lineTo(W - 10, y); g.stroke(); g.fillText(k, 8, y + 4); }
   for (let mm = 0; mm <= T; mm += 30) { const x = m + mm / T * (W - m - 10); g.fillText(mm + ' мин', x - 12, H - 8); }
-  g.strokeStyle = '#8a5a2b'; g.lineWidth = 2; g.beginPath();
+  g.strokeStyle = '#1f5fbf'; g.lineWidth = 2; g.beginPath();
   q.forEach((v, i) => { const x = m + i / T * (W - m - 10), y = H - m - v / maxQ * (H - 2 * m); i ? g.lineTo(x, y) : g.moveTo(x, y); });
   g.stroke();
 }
 
 function update() {
   const v = Object.fromEntries(ids.map(i => [i, +$(i).value]));
-  ids.forEach(i => $(i + 'O').textContent = $(i).value);
   const mu = 60 / v.ts, s0 = seed;
   const cur = run(v.lam, v.ts, v.c, v.tmax, v.hrs, 200);
   const th = mmc(v.lam, mu, v.c);
-  $('kRho').textContent = th.rho.toFixed(2); $('kRho').className = th.rho < 0.85 ? 'ok' : 'bad';
+  $('kRho').textContent = th.rho.toFixed(2);
   $('kWq').textContent = cur.Wq.toFixed(2);
   $('kLost').textContent = (cur.lostShare * 100).toFixed(1) + ' %';
   $('kCost').textContent = Math.round(cur.lostPerHour * v.chk + v.c * v.wage).toLocaleString('ru-RU');
@@ -173,7 +144,7 @@ function update() {
     `<td>${isFinite(r[2]) ? r[2].toFixed(2) : '∞'}</td><td>${r[3].toFixed(2)}</td><td>${(r[4] * 100).toFixed(1)} %</td>` +
     `<td>${Math.round(r[5]).toLocaleString('ru-RU')}</td><td>${r[6].toLocaleString('ru-RU')}</td><td>${Math.round(r[7]).toLocaleString('ru-RU')}</td></tr>`).join('');
 }
-ids.forEach(i => $(i).addEventListener('input', update));
+$('calc').addEventListener('click', update);
 $('run').addEventListener('click', () => { seed = Math.floor(Math.random() * 1e9); update(); });
 update();
 </script>
