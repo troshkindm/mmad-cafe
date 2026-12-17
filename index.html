@@ -6,32 +6,34 @@
 <title>Симулятор очереди в кофейне</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; font-size: 15px; background: #f3f4f6; color: #222; }
-  .top { background: #2f5d9e; color: #fff; padding: 14px 20px; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; font-size: 15px; background: #faf7f2; color: #2b2622; }
+  .top { background: #fff; border-bottom: 3px solid #8a5a2b; padding: 14px 20px; }
   .top h1 { margin: 0; font-size: 21px; font-weight: 600; }
-  .top p { margin: 4px 0 0; font-size: 13px; opacity: .9; }
+  .top p { margin: 4px 0 0; font-size: 13px; color: #7a6f66; }
   .wrap { max-width: 1050px; margin: 18px auto; padding: 0 15px; display: grid; grid-template-columns: 300px 1fr; gap: 16px; }
   @media (max-width: 820px) { .wrap { grid-template-columns: 1fr; } }
-  .box { background: #fff; border: 1px solid #d5d8dd; border-radius: 6px; padding: 14px 16px; margin-bottom: 16px; }
-  .box h2 { font-size: 16px; margin: 0 0 10px; color: #2f5d9e; }
+  .box { background: #fff; border: 1px solid #e6ded3; border-radius: 6px; padding: 14px 16px; margin-bottom: 16px; }
+  .box h2 { font-size: 16px; margin: 0 0 10px; color: #8a5a2b; }
   label { display: block; margin-top: 10px; font-size: 13px; }
   .row { display: flex; align-items: center; gap: 8px; }
-  .row input { flex: 1; }
+  .row input { flex: 1; accent-color: #8a5a2b; }
   .row output { width: 48px; text-align: right; font-weight: bold; }
-  button { margin-top: 14px; width: 100%; padding: 7px; background: #2f5d9e; color: #fff; border: 0; border-radius: 4px; font-size: 14px; cursor: pointer; }
-  button:hover { background: #244a80; }
+  button { margin-top: 14px; width: 100%; padding: 7px; background: #8a5a2b; color: #fff; border: 0; border-radius: 4px; font-size: 14px; cursor: pointer; }
+  button:hover { background: #6f4720; }
   .res { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
   @media (max-width: 600px) { .res { grid-template-columns: repeat(2, 1fr); } }
-  .res div { border: 1px solid #d5d8dd; border-radius: 4px; padding: 8px 10px; }
+  .res div { border: 1px solid #e6ded3; border-radius: 4px; padding: 8px 10px; }
   .res b { display: block; font-size: 20px; }
-  .res span { font-size: 12px; color: #555; }
+  .res span { font-size: 12px; color: #7a6f66; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { border: 1px solid #d5d8dd; padding: 5px 8px; text-align: center; }
+  th, td { border: 1px solid #e6ded3; padding: 5px 8px; text-align: center; }
   td { white-space: nowrap; }
-  th { background: #e9eef6; font-weight: 600; font-size: 13px; }
+  th { background: #f3ece2; font-weight: 600; font-size: 13px; }
   tr.best td { background: #dff0d8; font-weight: bold; }
-  canvas { width: 100%; height: 240px; display: block; }
-  .note { font-size: 12px; color: #666; margin: 8px 0 0; }
+  canvas { width: 100%; height: 240px; display: block; cursor: crosshair; }
+  .chart { position: relative; }
+  #tip { position: absolute; display: none; background: #fff; border: 1px solid #8a5a2b; border-radius: 4px; padding: 3px 7px; font-size: 12px; pointer-events: none; white-space: nowrap; }
+  .note { font-size: 12px; color: #7a6f66; margin: 8px 0 0; }
   footer { text-align: center; font-size: 12px; color: #777; padding: 0 0 20px; }
 </style>
 </head>
@@ -82,8 +84,8 @@
     </div>
     <div class="box">
       <h2>Длина очереди в одном прогоне</h2>
-      <canvas id="cv" width="900" height="240"></canvas>
-      <p class="note">X — минуты от начала пика, Y — сколько человек в очереди.</p>
+      <div class="chart"><canvas id="cv" width="900" height="240"></canvas><div id="tip"></div></div>
+      <p class="note">X — минуты от начала пика, Y — сколько человек в очереди. Наведите мышку на график, чтобы увидеть значение.</p>
     </div>
   </div>
 </div>
@@ -135,19 +137,36 @@ function run(lam, ts, c, tmax, hours, reps) {
   return { lostShare: lost / n, Wq: sv ? ws / sv : 0, lostPerHour: lost / (reps * hours) };
 }
 
-function drawQueue(starts, hours) {
+let last = null; // последний график: для подсказки при наведении
+function drawQueue(starts, hours, hover) {
   const cv = $('cv'), g = cv.getContext('2d'), W = cv.width, H = cv.height, m = 30;
   g.clearRect(0, 0, W, H);
-  const T = hours * 60, q = [];
-  for (let minute = 0; minute <= T; minute++) q.push(starts.filter(([a, s]) => a <= minute && s > minute).length);
+  const T = hours * 60, q = hover === undefined ? [] : last.q;
+  if (hover === undefined) { for (let minute = 0; minute <= T; minute++) q.push(starts.filter(([a, s]) => a <= minute && s > minute).length); last = { starts, hours, q }; }
   const maxQ = Math.max(4, ...q);
   g.strokeStyle = '#ddd'; g.fillStyle = '#000'; g.font = '12px Arial';
   for (let k = 0; k <= maxQ; k += Math.ceil(maxQ / 4)) { const y = H - m - k / maxQ * (H - 2 * m); g.beginPath(); g.moveTo(m, y); g.lineTo(W - 10, y); g.stroke(); g.fillText(k, 8, y + 4); }
   for (let mm = 0; mm <= T; mm += 30) { const x = m + mm / T * (W - m - 10); g.fillText(mm + ' мин', x - 12, H - 8); }
-  g.strokeStyle = '#2f5d9e'; g.lineWidth = 2; g.beginPath();
+  g.strokeStyle = '#8a5a2b'; g.lineWidth = 2; g.beginPath();
   q.forEach((v, i) => { const x = m + i / T * (W - m - 10), y = H - m - v / maxQ * (H - 2 * m); i ? g.lineTo(x, y) : g.moveTo(x, y); });
   g.stroke();
+  if (hover !== undefined) {
+    const maxQ2 = Math.max(4, ...q), x = m + hover / T * (W - m - 10), y = H - m - q[hover] / maxQ2 * (H - 2 * m);
+    g.strokeStyle = '#bbb'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, m / 2); g.lineTo(x, H - m); g.stroke();
+    g.fillStyle = '#8a5a2b'; g.beginPath(); g.arc(x, y, 4, 0, 2 * Math.PI); g.fill();
+  }
 }
+$('cv').addEventListener('mousemove', e => {
+  if (!last) return;
+  const cv = $('cv'), r = cv.getBoundingClientRect(), k = cv.width / r.width, m = 30, T = last.hours * 60;
+  const px = (e.clientX - r.left) * k, minute = Math.round((px - m) / (cv.width - m - 10) * T);
+  if (minute < 0 || minute > T) { $('tip').style.display = 'none'; drawQueue(last.starts, last.hours, undefined); return; }
+  drawQueue(last.starts, last.hours, minute);
+  const tip = $('tip'); tip.style.display = 'block';
+  tip.textContent = minute + ' мин: в очереди ' + last.q[minute] + ' чел.';
+  tip.style.left = Math.min(e.clientX - r.left + 12, r.width - 150) + 'px'; tip.style.top = (e.clientY - r.top - 30) + 'px';
+});
+$('cv').addEventListener('mouseleave', () => { $('tip').style.display = 'none'; if (last) drawQueue(last.starts, last.hours); });
 
 function update() {
   const v = Object.fromEntries(ids.map(i => [i, +$(i).value]));
